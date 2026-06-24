@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Engine Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg-color: #221e1e;
+      --card-bg: #000000;
+      --text-main: #ff0000;
+      --text-muted: #ffffff;
+      --accent-blue: #0400ff;
+      --accent-red: #f50000;
+      --border-radius: 16px;
+    }
+
+    body {
+      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      font-weight: 600; /* Bold, clear font preference */
+      background-color: var(--bg-color);
+      color: var(--text-main);
+      margin: 0;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    #connectBtn {
+      background: var(--accent-blue);
+      color: white;
+      border: none;
+      padding: 15px 30px;
+      font-size: 1.1rem;
+      font-weight: bold;
+      border-radius: 8px;
+      cursor: pointer;
+      margin-bottom: 30px;
+      transition: background 0.2s;
+    }
+
+    #connectBtn:hover {
+      background: #0056b3;
+    }
+
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+      gap: 25px;
+      width: 100%;
+      max-width: 1000px;
+    }
+
+    .card {
+      background: var(--card-bg);
+      padding: 25px;
+      border-radius: var(--border-radius);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .card-header {
+      font-size: 1.2rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      width: 100%;
+      text-align: left;
+      border-bottom: 2px solid #2a2f38;
+      padding-bottom: 10px;
+    }
+
+    /* --- Temperature Section Styles --- */
+    .temp-number {
+      font-size: 3.5rem;
+      font-weight: bold;
+      color: var(--accent-blue);
+    }
+
+    .gauge-container {
+      position: relative;
+      width: 220px;
+      height: 220px;
+    }
+
+    .gauge-svg {
+      width: 100%;
+      height: 100%;
+      transform: rotate(-90deg);
+    }
+
+    .circle-bg {
+      fill: none;
+      stroke: #2a2f38;
+      stroke-width: 12;
+    }
+
+    .circle-progress {
+      fill: none;
+      stroke: var(--accent-blue);
+      stroke-width: 12;
+      stroke-linecap: round;
+      transition: stroke-dasharray 0.3s, stroke 0.3s;
+      stroke-dasharray: 565;
+      stroke-dashoffset: 565;
+    }
+
+    .gauge-labels {
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+    }
+    
+    .gauge-label {
+      position: absolute;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      transform: translate(-50%, -50%);
+    }
+
+    .graph-container {
+      width: 100%;
+      height: 150px;
+    }
+
+    /* --- Time Section Styles --- */
+    .digital-clock {
+      font-size: 3rem;
+      letter-spacing: 2px;
+    }
+
+    .date-display {
+      font-size: 1.2rem;
+      color: var(--text-muted);
+      margin-top: -15px;
+    }
+
+    .analog-clock {
+      position: relative;
+      width: 180px;
+      height: 180px;
+      border: 6px solid #2a2f38;
+      border-radius: 50%;
+      background: #15181c;
+    }
+
+    .analog-center {
+      position: absolute;
+      top: 50%; left: 50%;
+      width: 12px; height: 12px;
+      background: var(--text-main);
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 10;
+    }
+
+    .hand {
+      position: absolute;
+      bottom: 50%;
+      left: 50%;
+      transform-origin: bottom;
+      border-radius: 4px;
+    }
+
+    .hour-hand {
+      width: 6px;
+      height: 50px;
+      background: var(--text-main);
+      margin-left: -3px;
+    }
+
+    .min-hand {
+      width: 4px;
+      height: 70px;
+      background: var(--text-muted);
+      margin-left: -2px;
+    }
+
+    .sec-hand {
+      width: 2px;
+      height: 80px;
+      background: var(--accent-red);
+      margin-left: -1px;
+    }
+
+    .clock-mark {
+      position: absolute;
+      width: 4px;
+      height: 10px;
+      background: #2a2f38;
+      top: 5px;
+      left: calc(50% - 2px);
+      transform-origin: 50% 85px; /* Half of clock height */
+    }
+  </style>
+</head>
+<body>
+
+  <button id="connectBtn">Connect Bluetooth</button>
+  
+  <div class="dashboard-grid">
+    
+    <div class="card">
+      <div class="card-header">Engine Temperature</div>
+      
+      <div class="temp-number" id="tempDigital">--°C</div>
+      
+      <div class="gauge-container">
+        <svg class="gauge-svg" viewBox="0 0 200 200">
+          <circle class="circle-bg" cx="100" cy="100" r="90"></circle>
+          <circle id="progress" class="circle-progress" cx="100" cy="100" r="90"></circle>
+        </svg>
+        <div class="gauge-labels" id="gaugeLabels"></div>
+      </div>
+
+      <div class="graph-container">
+        <canvas id="tempChart"></canvas>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">Local Time</div>
+      
+      <div class="digital-clock" id="timeDigital">--:--:--</div>
+      
+      <div class="date-display" id="dateDisplay">----/--/--</div>
+
+      <div class="analog-clock" id="analogClock">
+        <div class="analog-center"></div>
+        <div class="hand hour-hand" id="hourHand"></div>
+        <div class="hand min-hand" id="minHand"></div>
+        <div class="hand sec-hand" id="secHand"></div>
+        </div>
+    </div>
+
+  </div>
+
+  <script>
+    // --- 1. TEMPERATURE GAUGE NUMBERS SETUP ---
+    const gaugeLabelsContainer = document.getElementById('gaugeLabels');
+    const radius = 70; // Radius for placing the text
+    const maxTemp = 120;
+    
+    // Draw numbers around the gauge (0 to 120)
+    for (let i = 0; i <= maxTemp; i += 20) {
+      const label = document.createElement('div');
+      label.className = 'gauge-label';
+      label.innerText = i;
+      
+      // Calculate angle: map 0-120 to -90 to 270 degrees
+      const fraction = i / maxTemp;
+      const angle = (fraction * 360) - 90; 
+      const rad = angle * (Math.PI / 180);
+      
+      const x = 110 + radius * Math.cos(rad);
+      const y = 110 + radius * Math.sin(rad);
+      
+      label.style.left = `${x}px`;
+      label.style.top = `${y}px`;
+      gaugeLabelsContainer.appendChild(label);
+    }
+
+    // --- 2. TEMPERATURE GRAPH SETUP (Chart.js) ---
+    const ctx = document.getElementById('tempChart').getContext('2d');
+    const maxDataPoints = 20;
+    const chart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: Array(maxDataPoints).fill(''),
+        datasets: [{
+          label: 'Temp °C',
+          data: Array(maxDataPoints).fill(null),
+          borderColor: '#007bff',
+          backgroundColor: 'rgba(0, 123, 255, 0.1)',
+          borderWidth: 2,
+          pointRadius: 0, // hide points for a cleaner line
+          fill: true,
+          tension: 0.3 // smooth curves
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          x: { display: false },
+          y: { 
+            min: 0, 
+            max: 130,
+            grid: { color: '#2a2f38' },
+            ticks: { color: '#8a94a6' }
+          }
+        },
+        plugins: { legend: { display: false } }
+      }
+    });
+
+    // --- 3. CLOCK SETUP (Analog, Digital, Date) ---
+    const hourHand = document.getElementById('hourHand');
+    const minHand = document.getElementById('minHand');
+    const secHand = document.getElementById('secHand');
+    const analogClock = document.getElementById('analogClock');
+
+    // Draw analog clock marks
+    for (let i = 0; i < 12; i++) {
+      const mark = document.createElement('div');
+      mark.className = 'clock-mark';
+      mark.style.transform = `rotate(${i * 30}deg)`;
+      analogClock.appendChild(mark);
+    }
+
+    function updateClock() {
+      const now = new Date();
+      
+      // Digital
+      document.getElementById('timeDigital').innerText = now.toLocaleTimeString('en-US', { hour12: false });
+      
+      // Date
+      document.getElementById('dateDisplay').innerText = now.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+      
+      // Analog
+      const seconds = now.getSeconds();
+      const mins = now.getMinutes();
+      const hours = now.getHours();
+
+      const secDegrees = (seconds / 60) * 360;
+      const minDegrees = ((mins + seconds/60) / 60) * 360;
+      const hourDegrees = ((hours + mins/60) / 12) * 360;
+
+      secHand.style.transform = `rotate(${secDegrees}deg)`;
+      minHand.style.transform = `rotate(${minDegrees}deg)`;
+      hourHand.style.transform = `rotate(${hourDegrees}deg)`;
+    }
+    
+    setInterval(updateClock, 1000);
+    updateClock(); // Initial call
+
+    // --- 4. BLUETOOTH & DATA HANDLING ---
+    const progress = document.getElementById('progress');
+    const tempDigital = document.getElementById('tempDigital');
+
+    document.getElementById('connectBtn').addEventListener('click', async () => {
+      try {
+        const device = await navigator.bluetooth.requestDevice({
+          filters: [{ name: 'Sela' }],
+          optionalServices: ['4fafc201-1fb5-459e-8fcc-c5c9c331914b']
+        });
+        const server = await device.gatt.connect();
+        const service = await server.getPrimaryService('4fafc201-1fb5-459e-8fcc-c5c9c331914b');
+        const characteristic = await service.getCharacteristic('beb5483e-36e1-4688-b7f5-ea07361b26a8');
+        
+        await characteristic.startNotifications();
+        document.getElementById('connectBtn').innerText = "Connected";
+        document.getElementById('connectBtn').style.background = "#28a745"; // Green when connected
+        
+        characteristic.addEventListener('characteristicvaluechanged', (event) => {
+          let temp = parseInt(new TextDecoder().decode(event.target.value));
+          
+          // 1. Update Digital Label
+          tempDigital.innerText = temp + '°C';
+          
+          // 2. Update Gauge Circle
+          let dashOffset = 565 - (Math.min(temp, maxTemp) / maxTemp) * 565;
+          progress.style.strokeDashoffset = dashOffset;
+          
+          // Change color to red if overheating
+          const color = temp >= 98 ? '#ff5630' : '#007bff';
+          progress.style.stroke = color;
+          tempDigital.style.color = color;
+          chart.data.datasets[0].borderColor = color;
+
+          // 3. Update Line Graph
+          chart.data.datasets[0].data.push(temp);
+          chart.data.datasets[0].data.shift(); // Remove oldest data point
+          chart.update();
+        });
+      } catch (error) {
+        console.error("Bluetooth Connection Error: ", error);
+        alert("Could not connect to Bluetooth device.");
+      }
+    });
+  </script>
+</body>
+</html> 
